@@ -1,0 +1,39 @@
+# dashcam-plates configuration. Every key is optional; defaults shown.
+# Use with:  dashcam-plates scan VIDEOS -c config.toml
+
+out_dir = "./dashcam_out"
+video_extensions = [".mp4", ".mov", ".mkv", ".ts"]
+
+# --- decoding ---
+sample_fps = 5.0          # frames/second analysed. 3 = faster, 8 = catches more passing cars
+hwaccel = "auto"          # auto | cuda | vaapi | none   (falls back to CPU automatically)
+
+# --- GPS overlay box, as fractions of the frame (bottom-left bar of the DashCam app) ---
+overlay_y0 = 0.945
+overlay_y1 = 1.0
+overlay_x0 = 0.0
+overlay_x1 = 0.68
+overlay_interval_s = 1.0
+overlay_workers = 4
+max_plausible_kmh = 250.0
+
+# --- plates ---
+roi_y1 = 0.90                       # ignore the bottom 10% (overlay + hood)
+detector_model = "yolo-v9-t-640-license-plate-end2end"   # or yolo-v9-s-608-... (slower, a bit better)
+detector_conf = 0.35
+ocr_model = "cct-s-v2-global-model"
+device = "auto"                     # auto | cuda | cpu
+
+# --- tracking / acceptance ---
+track_max_gap_s = 1.2
+track_max_dist = 4.0
+min_plate_len = 4
+max_plate_len = 8
+min_reads = 2
+single_read_min_conf = 0.90
+min_track_conf = 0.70
+
+# --- statistics ---
+encounter_merge_min = 10.0          # same plate within 10 min = one encounter
+place_radius_m = 150.0              # encounters within 150 m share a place id
+save_crops = true

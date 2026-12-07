@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+dashcam_out/
+*.mp4
+*.mov
+*.mkv
+*.db
