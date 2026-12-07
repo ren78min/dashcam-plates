@@ -33,6 +33,8 @@ def setup_logging(out_dir: Path, verbose: bool) -> Path:
     ch = logging.StreamHandler(sys.stderr)
     ch.setFormatter(logging.Formatter("%(asctime)s %(message)s", "%H:%M:%S"))
     ch.setLevel(logging.DEBUG if verbose else logging.INFO)
+    # console: our own messages, plus warnings/errors from libraries (they still go to the file)
+    ch.addFilter(lambda r: r.name.startswith("dashcam_plates") or r.levelno >= logging.WARNING)
     root = logging.getLogger()
     root.setLevel(logging.DEBUG)
     root.handlers[:] = [fh, ch]
@@ -60,7 +62,6 @@ def cmd_scan(args, cfg: Config) -> int:
     from .db import connect, is_done
     from .pipeline import process_video
     from .plates import PlateReader
-    from .report import build_reports
 
     out = Path(cfg.out_dir)
     con = connect(out)
@@ -71,7 +72,8 @@ def cmd_scan(args, cfg: Config) -> int:
     if args.limit:
         todo = todo[: args.limit]
     if not todo:
-        build_reports(con, out, cfg)
+        log.info("Nothing new to scan.")
+        _finish(con, out, cfg, None, args.no_shots)
         return 0
 
     reader = PlateReader(cfg)
@@ -92,15 +94,28 @@ def cmd_scan(args, cfg: Config) -> int:
                         (str(e)[:500], str(v.resolve())))
             con.commit()
     log.info("Done: %d ok, %d failed in %.1f min", ok, failed, (time.time() - t0) / 60)
-    build_reports(con, out, cfg)
+    _finish(con, out, cfg, reader, args.no_shots)
     return 1 if failed and not ok else 0
+
+
+def _finish(con, out: Path, cfg: Config, reader, no_shots: bool) -> None:
+    """Screenshots for older sightings (if any), then CSV + web report."""
+    from .report import build_reports
+    from .shots import backfill_shots
+
+    if not no_shots:
+        try:
+            backfill_shots(con, out, cfg, reader)
+        except KeyboardInterrupt:
+            log.warning("Screenshot back-fill interrupted — it continues on the next run.")
+    build_reports(con, out, cfg)
+    log.info("➜ Open the report: %s", (out / "encounters.html").as_uri())
 
 
 def cmd_report(args, cfg: Config) -> int:
     from .db import connect
-    from .report import build_reports
 
-    build_reports(connect(Path(cfg.out_dir)), Path(cfg.out_dir), cfg)
+    _finish(connect(Path(cfg.out_dir)), Path(cfg.out_dir), cfg, None, not args.shots)
     return 0
 
 
@@ -151,7 +166,7 @@ def main(argv=None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     def common(p):
-        p.add_argument("-o", "--out", help="output directory (default ./dashcam_out)")
+        p.add_argument("-o", "--out", help="output directory (default ~/dashcam_out)")
         p.add_argument("-c", "--config", help="TOML config file")
         p.add_argument("-v", "--verbose", action="store_true", help="debug output on console")
 
@@ -162,8 +177,12 @@ def main(argv=None) -> int:
     s.add_argument("--hwaccel", help="ffmpeg hwaccel: auto|cuda|vaapi|none")
     s.add_argument("--force", action="store_true", help="re-process videos already done")
     s.add_argument("--limit", type=int, help="process at most N videos")
+    s.add_argument("--no-shots", action="store_true",
+                   help="don't create missing screenshots for sightings from older versions")
     common(s)
-    r = sub.add_parser("report", help="rebuild CSV reports from the database")
+    r = sub.add_parser("report", help="rebuild CSV + web reports from the database")
+    r.add_argument("--shots", action="store_true",
+                   help="also create missing screenshots (re-reads short video windows)")
     common(r)
     d = sub.add_parser("doctor", help="check ffmpeg / tesseract / GPU setup")
     common(d)
@@ -172,6 +191,7 @@ def main(argv=None) -> int:
     cfg = Config.load(args.config)
     if args.out:
         cfg.out_dir = args.out
+    cfg.out_dir = str(Path(cfg.out_dir).expanduser().resolve())
     for k in ("fps", "device", "hwaccel"):
         v = getattr(args, k, None)
         if v is not None:

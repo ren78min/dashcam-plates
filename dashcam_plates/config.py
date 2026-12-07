@@ -16,7 +16,7 @@ else:  # pragma: no cover
 class Config:
     # --- input / output ---
     video_extensions: list[str] = field(default_factory=lambda: [".mp4", ".mov", ".mkv", ".ts"])
-    out_dir: str = "./dashcam_out"
+    out_dir: str = "~/dashcam_out"   # fixed default, so every run finds the same database
 
     # --- decoding ---
     sample_fps: float = 5.0          # frames per second analysed for plates
@@ -53,6 +53,8 @@ class Config:
     encounter_merge_min: float = 10.0  # same plate within N minutes = one encounter
     place_radius_m: float = 150.0      # encounters closer than this share a "place"
     save_crops: bool = True
+    shot_width: int = 1280             # width of the saved per-encounter screenshot (px)
+    shot_backfill_window_s: float = 15.0  # max video seconds re-decoded per old sighting
 
     @classmethod
     def load(cls, path: str | Path | None) -> "Config":

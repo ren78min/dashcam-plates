@@ -98,6 +98,9 @@ def build_reports(con: sqlite3.Connection, out_dir: Path, cfg: Config) -> dict:
         e["conf"] = max(s["conf"] for s in e["sightings"])
         e["reads"] = sum(s["n_reads"] for s in e["sightings"])
         e["local"] = e["sightings"][0]["local"]
+        with_shot = [s for s in e["sightings"] if s["shot"]]
+        e["shot"] = max(with_shot, key=lambda s: s["conf"])["shot"] if with_shot else None
+        e["crop"] = (e["best"]["crop"] or next((s["crop"] for s in e["sightings"] if s["crop"]), None))
         first_geo = next((s for s in e["sightings"] if s["lat"] is not None), None)
         e["lat"] = first_geo["lat"] if first_geo else None
         e["lon"] = first_geo["lon"] if first_geo else None
@@ -122,12 +125,12 @@ def build_reports(con: sqlite3.Connection, out_dir: Path, cfg: Config) -> dict:
             _f(f0["speed"], 0), Path(f0["video"]).name, _f(f0["vt_start"], 1),
             _f(e["conf"], 3), e["reads"], len(e["sightings"]), b["variants"],
             b["format_ok"], b["region"] or "", " ".join(similar.get(e["plate"], [])),
-            b["crop"] or "", _maps(e["lat"], e["lon"]),
+            e["shot"] or "", b["crop"] or "", _maps(e["lat"], e["lon"]),
         ])
     _write(out_dir / "encounters.csv",
            ["plate", "time", "lat", "lon", "place_id", "speed_kmh", "video", "video_time_s",
             "confidence", "reads", "sightings", "ocr_variants", "format_ok", "region",
-            "possible_same_as", "crop", "map"], enc_rows)
+            "possible_same_as", "screenshot", "crop", "map"], enc_rows)
 
     # ---- 4. vehicles.csv (one row per plate) + repeat_vehicles.csv ----
     by_plate: dict[str, list[dict]] = defaultdict(list)
@@ -165,6 +168,9 @@ def build_reports(con: sqlite3.Connection, out_dir: Path, cfg: Config) -> dict:
 
     stats = {"sightings": len(rows), "encounters": len(encounters), "plates": len(by_plate),
              "repeat_plates": len(repeat), "places": len(places)}
+    from .html_report import write_html
+    write_html(out_dir, encounters, by_plate, similar, stats,
+               con.execute("SELECT COUNT(*) FROM videos WHERE status='done'").fetchone()[0])
     log.info("Reports written to %s: %s", out_dir, stats)
     return stats
 

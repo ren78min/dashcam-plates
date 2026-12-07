@@ -1,7 +1,7 @@
 # dashcam-plates configuration. Every key is optional; defaults shown.
 # Use with:  dashcam-plates scan VIDEOS -c config.toml
 
-out_dir = "./dashcam_out"
+out_dir = "~/dashcam_out"
 video_extensions = [".mp4", ".mov", ".mkv", ".ts"]
 
 # --- decoding ---
@@ -37,3 +37,5 @@ min_track_conf = 0.70
 encounter_merge_min = 10.0          # same plate within 10 min = one encounter
 place_radius_m = 150.0              # encounters within 150 m share a place id
 save_crops = true
+shot_width = 1280                   # screenshot width in the web report
+shot_backfill_window_s = 15.0       # for screenshots of sightings scanned by older versions

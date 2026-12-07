@@ -90,3 +90,46 @@ def test_reports_repeat_vehicles(tmp_path: Path):
     rep = list(csv.DictReader(open(tmp_path / "repeat_vehicles.csv", encoding="utf-8-sig")))
     assert rep[0]["plate"] == "P36VPP" and rep[0]["encounters"] == "2"
     assert rep[0]["distinct_days"] == "2" and rep[0]["distinct_places"] == "1"
+
+
+def test_skip_moved_video_and_migrate_old_db(tmp_path: Path):
+    import sqlite3
+    from dashcam_plates.db import clear_video, is_done
+
+    # a v0.1-style database (no 'name' / 'shot' columns)
+    old = sqlite3.connect(tmp_path / "plates.db")
+    old.executescript("CREATE TABLE videos (id INTEGER PRIMARY KEY, path TEXT UNIQUE NOT NULL, "
+                      "size INTEGER, mtime REAL, status TEXT, error TEXT, duration REAL, "
+                      "frames INTEGER, gps_points INTEGER, sightings INTEGER, start_local TEXT, "
+                      "proc_seconds REAL, processed_at TEXT);")
+    a = tmp_path / "a" / "DASH_20261124_081832.mp4"
+    a.parent.mkdir()
+    a.write_bytes(b"x" * 100)
+    old.execute("INSERT INTO videos(path, size, mtime, status) VALUES (?,?,?, 'done')",
+                (str(a.resolve()), 100, 0.0))  # mtime differs on purpose
+    old.commit()
+    old.close()
+
+    con = connect(tmp_path)                       # migrates
+    cols = {r["name"] for r in con.execute("PRAGMA table_info(sightings)")}
+    assert {"shot", "best_vt", "box"} <= cols
+    assert is_done(con, a)                        # mtime change alone doesn't trigger a re-scan
+
+    b = tmp_path / "b" / a.name                   # same file copied elsewhere
+    b.parent.mkdir()
+    b.write_bytes(a.read_bytes())
+    a.unlink()
+    assert is_done(con, b)
+    assert con.execute("SELECT path FROM videos").fetchone()[0] == str(b.resolve())
+
+    c = tmp_path / "c" / a.name                   # same name, different content -> new video
+    c.parent.mkdir()
+    c.write_bytes(b"y" * 50)
+    assert not is_done(con, c)
+    assert clear_video(con, c) != 1
+
+
+def test_html_report(tmp_path: Path):
+    test_reports_repeat_vehicles(tmp_path)
+    page = (tmp_path / "encounters.html").read_text(encoding="utf-8")
+    assert "P36VPP" in page and "不同日子" in page and "ABC123" in page
