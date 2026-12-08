@@ -1,4 +1,3 @@
-import csv
 from pathlib import Path
 
 from dashcam_plates.config import Config
@@ -70,7 +69,7 @@ def test_formats_and_lookalikes():
 
 
 def test_reports_repeat_vehicles(tmp_path: Path):
-    cfg = Config(out_dir=str(tmp_path), write_csv=True)
+    cfg = Config(out_dir=str(tmp_path))
     con = connect(tmp_path)
     for vid, day in ((1, "2026-11-24"), (2, "2026-11-25")):
         con.execute("INSERT INTO videos(id, path, status) VALUES (?,?, 'done')", (vid, f"/v/{vid}.mp4"))
@@ -87,9 +86,8 @@ def test_reports_repeat_vehicles(tmp_path: Path):
     con.commit()
     stats = build_reports(con, tmp_path, cfg)
     assert stats["encounters"] == 3 and stats["repeat_plates"] == 1
-    rep = list(csv.DictReader(open(tmp_path / "repeat_vehicles.csv", encoding="utf-8-sig")))
-    assert rep[0]["plate"] == "P36VPP" and rep[0]["encounters"] == "2"
-    assert rep[0]["distinct_days"] == "2" and rep[0]["distinct_places"] == "1"
+    assert stats["plates"] == 2
+    assert not list(tmp_path.glob("*.csv"))      # web report only
 
 
 def test_skip_moved_video_and_migrate_old_db(tmp_path: Path):
@@ -135,28 +133,16 @@ def test_html_report(tmp_path: Path):
     assert "P36VPP" in page and "不同日子" in page and "ABC123" in page
 
 
-def test_locked_csv_falls_back(tmp_path: Path, monkeypatch):
+def test_locked_report_falls_back(tmp_path: Path, monkeypatch):
     import builtins
     real = builtins.open
 
     def fake(path, mode="r", *a, **k):
-        if "w" in mode and str(path).endswith("encounters.csv"):
+        if "w" in mode and str(path).endswith("encounters.html"):
             raise PermissionError(13, "Permission denied")
         return real(path, mode, *a, **k)
 
     monkeypatch.setattr(builtins, "open", fake)
     test_reports_repeat_vehicles(tmp_path)          # must not raise
     monkeypatch.setattr(builtins, "open", real)
-    assert list(tmp_path.glob("encounters_*.csv"))
-    assert (tmp_path / "vehicles.csv").exists() and (tmp_path / "encounters.html").exists()
-
-
-def test_no_csv_by_default(tmp_path: Path):
-    con = connect(tmp_path)
-    con.execute("INSERT INTO videos(id, path, status) VALUES (1, '/v/1.mp4', 'done')")
-    con.execute("INSERT INTO sightings(video_id, plate, conf, n_reads, variants, format_ok, "
-                "vt_start, epoch, local, lat, lon) VALUES (1,'P36VPP',0.99,5,'P36VPP:5',2,0,1000,"
-                "'2026-11-24 08:00:00 EST',45.53,-73.545)")
-    con.commit()
-    build_reports(con, tmp_path, Config(out_dir=str(tmp_path)))
-    assert (tmp_path / "encounters.html").exists() and not list(tmp_path.glob("*.csv"))
+    assert list(tmp_path.glob("encounters_*.html"))

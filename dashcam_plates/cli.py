@@ -99,7 +99,7 @@ def cmd_scan(args, cfg: Config) -> int:
 
 
 def _finish(con, out: Path, cfg: Config, reader, no_shots: bool) -> None:
-    """Screenshots for older sightings (if any), then CSV + web report."""
+    """Screenshots for older sightings (if any), then the web report."""
     from .report import build_reports
     from .shots import backfill_shots
 
@@ -170,10 +170,8 @@ def main(argv=None) -> int:
         p.add_argument("-o", "--out", help="output directory (default ~/dashcam_out)")
         p.add_argument("-c", "--config", help="TOML config file")
         p.add_argument("-v", "--verbose", action="store_true", help="debug output on console")
-        p.add_argument("--csv", action="store_true",
-                       help="also export CSV files (encounters/vehicles/places)")
 
-    s = sub.add_parser("scan", help="analyse videos (incremental) and write CSV reports")
+    s = sub.add_parser("scan", help="analyse new videos and write the web report")
     s.add_argument("inputs", nargs="+", help="video files or directories (searched recursively)")
     s.add_argument("--fps", type=float, help="frames per second to analyse (default 5)")
     s.add_argument("--device", choices=["auto", "cuda", "cpu"])
@@ -183,7 +181,7 @@ def main(argv=None) -> int:
     s.add_argument("--no-shots", action="store_true",
                    help="don't create missing screenshots for sightings from older versions")
     common(s)
-    r = sub.add_parser("report", help="rebuild CSV + web reports from the database")
+    r = sub.add_parser("report", help="rebuild the web report from the database")
     r.add_argument("--shots", action="store_true",
                    help="also create missing screenshots (re-reads short video windows)")
     common(r)
@@ -195,8 +193,6 @@ def main(argv=None) -> int:
     if args.out:
         cfg.out_dir = args.out
     cfg.out_dir = str(Path(cfg.out_dir).expanduser().resolve())
-    if getattr(args, "csv", False):
-        cfg.write_csv = True
     for k in ("fps", "device", "hwaccel"):
         v = getattr(args, k, None)
         if v is not None:

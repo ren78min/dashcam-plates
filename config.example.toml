@@ -37,6 +37,5 @@ min_track_conf = 0.70
 encounter_merge_min = 10.0          # same plate within 10 min = one encounter
 place_radius_m = 150.0              # encounters within 150 m share a place id
 save_crops = true
-write_csv = false                   # true = also export CSV files (or use --csv)
 shot_width = 1280                   # screenshot width in the web report
 shot_backfill_window_s = 15.0       # for screenshots of sightings scanned by older versions

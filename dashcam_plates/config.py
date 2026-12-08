@@ -53,7 +53,6 @@ class Config:
     encounter_merge_min: float = 10.0  # same plate within N minutes = one encounter
     place_radius_m: float = 150.0      # encounters closer than this share a "place"
     save_crops: bool = True
-    write_csv: bool = False            # also export encounters/vehicles/places CSV files
     shot_width: int = 1280             # width of the saved per-encounter screenshot (px)
     shot_backfill_window_s: float = 15.0  # max video seconds re-decoded per old sighting
 

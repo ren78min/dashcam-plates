@@ -49,7 +49,7 @@ dashcam-plates report -c my.toml
 **不会重复扫描：** 已经分析过的视频会按"文件名 + 文件大小"识别并跳过，所以文件移动、换目录、复制到别的硬盘，都不会触发重扫。新录的视频直接放进同一个文件夹，再运行 `scan` 就只处理新文件。要重扫，加 `--force`。
 所有结果都存在输出目录的 `plates.db` 里，**每次运行请使用同一个输出目录**（默认 `~/dashcam_out`，用 `-o` 可以改）。
 
-常用参数：`--csv`（另外导出 CSV，给 Excel 分析用：encounters / vehicles / repeat_vehicles / places）、`--no-shots`（不为旧记录补截图）、`--fps 3`（更快）/ `--fps 8`（漏掉的车更少）、`--device cpu`、`--hwaccel none`、`--limit 10`、`-v`（控制台显示调试信息）。
+常用参数：`--no-shots`（不为旧记录补截图）、`--fps 3`（更快）/ `--fps 8`（漏掉的车更少）、`--device cpu`、`--hwaccel none`、`--limit 10`、`-v`（控制台显示调试信息）。
 其他参数写在 TOML 配置文件里，见 [`config.example.toml`](config.example.toml)。
 
 中途按 Ctrl-C 可以安全停止：已处理完的视频都已保存，再次运行会接着处理剩下的。
