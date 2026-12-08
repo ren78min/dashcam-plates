@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import logging
+from datetime import datetime
 import sqlite3
 from collections import defaultdict
 from pathlib import Path
@@ -68,8 +69,20 @@ def _cluster_places(points: list[tuple[float, float]], radius: float) -> tuple[l
     return labels, places
 
 
+def open_for_write(path: Path, **kw):
+    """Open for writing; if the file is locked (e.g. open in Excel on Windows/WSL),
+    write a time-stamped copy next to it instead of failing."""
+    try:
+        return path, open(path, "w", **kw)
+    except PermissionError:
+        alt = path.with_name(f"{path.stem}_{datetime.now():%Y%m%d_%H%M%S}{path.suffix}")
+        log.warning("%s is locked (open in Excel?) — writing %s instead", path.name, alt.name)
+        return alt, open(alt, "w", **kw)
+
+
 def _write(path: Path, header: list[str], rows: list[list]) -> None:
-    with open(path, "w", newline="", encoding="utf-8-sig") as f:  # BOM -> Excel shows UTF-8 fine
+    _, fh = open_for_write(path, newline="", encoding="utf-8-sig")  # BOM -> Excel shows UTF-8
+    with fh as f:
         w = csv.writer(f)
         w.writerow(header)
         w.writerows(rows)

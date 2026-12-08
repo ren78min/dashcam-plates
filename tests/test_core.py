@@ -133,3 +133,19 @@ def test_html_report(tmp_path: Path):
     test_reports_repeat_vehicles(tmp_path)
     page = (tmp_path / "encounters.html").read_text(encoding="utf-8")
     assert "P36VPP" in page and "不同日子" in page and "ABC123" in page
+
+
+def test_locked_csv_falls_back(tmp_path: Path, monkeypatch):
+    import builtins
+    real = builtins.open
+
+    def fake(path, mode="r", *a, **k):
+        if "w" in mode and str(path).endswith("encounters.csv"):
+            raise PermissionError(13, "Permission denied")
+        return real(path, mode, *a, **k)
+
+    monkeypatch.setattr(builtins, "open", fake)
+    test_reports_repeat_vehicles(tmp_path)          # must not raise
+    monkeypatch.setattr(builtins, "open", real)
+    assert list(tmp_path.glob("encounters_*.csv"))
+    assert (tmp_path / "vehicles.csv").exists() and (tmp_path / "encounters.html").exists()

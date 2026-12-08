@@ -161,6 +161,9 @@ def write_html(out_dir: Path, encounters: list[dict], by_plate: dict[str, list[d
 <tbody>{"".join(rows)}</tbody></table></details>
 </main><div id="lb"><img alt=""></div><script>{JS}</script></body></html>"""
     path = out_dir / "encounters.html"
-    path.write_text(page, encoding="utf-8")
+    from .report import open_for_write
+    path, fh = open_for_write(path, encoding="utf-8")
+    with fh as f:
+        f.write(page)
     log.info("Web report: %s", path)
     return path

@@ -109,7 +109,8 @@ def _finish(con, out: Path, cfg: Config, reader, no_shots: bool) -> None:
         except KeyboardInterrupt:
             log.warning("Screenshot back-fill interrupted — it continues on the next run.")
     build_reports(con, out, cfg)
-    log.info("➜ Open the report: %s", (out / "encounters.html").as_uri())
+    htmls = sorted(out.glob("encounters*.html"), key=lambda p: p.stat().st_mtime)
+    log.info("➜ Open the report: %s", (htmls[-1] if htmls else out / "encounters.html").as_uri())
 
 
 def cmd_report(args, cfg: Config) -> int:
