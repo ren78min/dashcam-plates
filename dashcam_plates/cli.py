@@ -170,6 +170,8 @@ def main(argv=None) -> int:
         p.add_argument("-o", "--out", help="output directory (default ~/dashcam_out)")
         p.add_argument("-c", "--config", help="TOML config file")
         p.add_argument("-v", "--verbose", action="store_true", help="debug output on console")
+        p.add_argument("--csv", action="store_true",
+                       help="also export CSV files (encounters/vehicles/places)")
 
     s = sub.add_parser("scan", help="analyse videos (incremental) and write CSV reports")
     s.add_argument("inputs", nargs="+", help="video files or directories (searched recursively)")
@@ -193,6 +195,8 @@ def main(argv=None) -> int:
     if args.out:
         cfg.out_dir = args.out
     cfg.out_dir = str(Path(cfg.out_dir).expanduser().resolve())
+    if getattr(args, "csv", False):
+        cfg.write_csv = True
     for k in ("fps", "device", "hwaccel"):
         v = getattr(args, k, None)
         if v is not None:

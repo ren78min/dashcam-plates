@@ -70,7 +70,7 @@ def test_formats_and_lookalikes():
 
 
 def test_reports_repeat_vehicles(tmp_path: Path):
-    cfg = Config(out_dir=str(tmp_path))
+    cfg = Config(out_dir=str(tmp_path), write_csv=True)
     con = connect(tmp_path)
     for vid, day in ((1, "2026-11-24"), (2, "2026-11-25")):
         con.execute("INSERT INTO videos(id, path, status) VALUES (?,?, 'done')", (vid, f"/v/{vid}.mp4"))
@@ -149,3 +149,14 @@ def test_locked_csv_falls_back(tmp_path: Path, monkeypatch):
     monkeypatch.setattr(builtins, "open", real)
     assert list(tmp_path.glob("encounters_*.csv"))
     assert (tmp_path / "vehicles.csv").exists() and (tmp_path / "encounters.html").exists()
+
+
+def test_no_csv_by_default(tmp_path: Path):
+    con = connect(tmp_path)
+    con.execute("INSERT INTO videos(id, path, status) VALUES (1, '/v/1.mp4', 'done')")
+    con.execute("INSERT INTO sightings(video_id, plate, conf, n_reads, variants, format_ok, "
+                "vt_start, epoch, local, lat, lon) VALUES (1,'P36VPP',0.99,5,'P36VPP:5',2,0,1000,"
+                "'2026-11-24 08:00:00 EST',45.53,-73.545)")
+    con.commit()
+    build_reports(con, tmp_path, Config(out_dir=str(tmp_path)))
+    assert (tmp_path / "encounters.html").exists() and not list(tmp_path.glob("*.csv"))

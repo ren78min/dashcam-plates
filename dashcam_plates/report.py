@@ -89,6 +89,11 @@ def _write(path: Path, header: list[str], rows: list[list]) -> None:
 
 
 def build_reports(con: sqlite3.Connection, out_dir: Path, cfg: Config) -> dict:
+    """Build encounters from the DB and write the web report (and CSVs if cfg.write_csv)."""
+    def write(path: Path, header: list[str], rows: list[list]) -> None:
+        if cfg.write_csv:
+            _write(path, header, rows)
+
     rows = con.execute(
         "SELECT s.*, v.path AS video FROM sightings s JOIN videos v ON v.id = s.video_id "
         "WHERE v.status='done' ORDER BY s.plate, COALESCE(s.epoch, 0), s.vt_start").fetchall()
@@ -140,7 +145,7 @@ def build_reports(con: sqlite3.Connection, out_dir: Path, cfg: Config) -> dict:
             b["format_ok"], b["region"] or "", " ".join(similar.get(e["plate"], [])),
             e["shot"] or "", b["crop"] or "", _maps(e["lat"], e["lon"]),
         ])
-    _write(out_dir / "encounters.csv",
+    write(out_dir / "encounters.csv",
            ["plate", "time", "lat", "lon", "place_id", "speed_kmh", "video", "video_time_s",
             "confidence", "reads", "sightings", "ocr_variants", "format_ok", "region",
             "possible_same_as", "screenshot", "crop", "map"], enc_rows)
@@ -163,9 +168,9 @@ def build_reports(con: sqlite3.Connection, out_dir: Path, cfg: Config) -> dict:
     veh_rows.sort(key=lambda r: (-r[1], -r[3], r[0]))
     vhdr = ["plate", "encounters", "distinct_days", "distinct_places", "first_seen",
             "last_seen", "max_confidence", "history", "possible_same_as"]
-    _write(out_dir / "vehicles.csv", vhdr, veh_rows)
+    write(out_dir / "vehicles.csv", vhdr, veh_rows)
     repeat = [r for r in veh_rows if r[1] >= 2]
-    _write(out_dir / "repeat_vehicles.csv", vhdr, repeat)
+    write(out_dir / "repeat_vehicles.csv", vhdr, repeat)
 
     # ---- 5. places.csv ----
     pl_plates: dict[str, set] = defaultdict(set)
@@ -173,7 +178,7 @@ def build_reports(con: sqlite3.Connection, out_dir: Path, cfg: Config) -> dict:
     for e in geo:
         pl_plates[e["place"]].add(e["plate"])
         pl_count[e["place"]] += 1
-    _write(out_dir / "places.csv",
+    write(out_dir / "places.csv",
            ["place_id", "lat", "lon", "encounters", "distinct_plates", "map"],
            [[f"P{i + 1:04d}", _f(p["lat"], 6), _f(p["lon"], 6), pl_count[f"P{i + 1:04d}"],
              len(pl_plates[f"P{i + 1:04d}"]), _maps(p["lat"], p["lon"])]
@@ -184,7 +189,7 @@ def build_reports(con: sqlite3.Connection, out_dir: Path, cfg: Config) -> dict:
     from .html_report import write_html
     write_html(out_dir, encounters, by_plate, similar, stats,
                con.execute("SELECT COUNT(*) FROM videos WHERE status='done'").fetchone()[0])
-    log.info("Reports written to %s: %s", out_dir, stats)
+    log.info("Reports written to %s%s: %s", out_dir, " (incl. CSV)" if cfg.write_csv else "", stats)
     return stats
 
 

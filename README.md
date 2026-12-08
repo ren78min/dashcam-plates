@@ -9,7 +9,7 @@
           ├─► 左下角 GPS 叠加文字 OCR（每秒 1 次）→ 轨迹（去异常点、插值）
           └─► 车牌检测 YOLOv9 → 车牌 OCR → 多帧跟踪 → 逐字符加权投票
                                       ▼
-                 SQLite（plates.db，增量处理）→ CSV 报告 + 车牌截图
+                 SQLite（plates.db，增量处理）→ 网页报告 + 车牌截图
 ```
 
 ## 安装（Ubuntu / Debian）
@@ -42,14 +42,14 @@ dashcam-plates scan ~/dashcam/videos
 # 扫描结束会自动生成网页报告，用浏览器打开：
 xdg-open ~/dashcam_out/encounters.html
 
-# 只根据数据库重新生成 CSV + 网页（比如改了合并参数之后）
+# 只根据数据库重新生成网页（比如改了合并参数之后）
 dashcam-plates report -c my.toml
 ```
 
 **不会重复扫描：** 已经分析过的视频会按"文件名 + 文件大小"识别并跳过，所以文件移动、换目录、复制到别的硬盘，都不会触发重扫。新录的视频直接放进同一个文件夹，再运行 `scan` 就只处理新文件。要重扫，加 `--force`。
 所有结果都存在输出目录的 `plates.db` 里，**每次运行请使用同一个输出目录**（默认 `~/dashcam_out`，用 `-o` 可以改）。
 
-常用参数：`--no-shots`（不为旧记录补截图）、`--fps 3`（更快）/ `--fps 8`（漏掉的车更少）、`--device cpu`、`--hwaccel none`、`--limit 10`、`-v`（控制台显示调试信息）。
+常用参数：`--csv`（另外导出 CSV，给 Excel 分析用：encounters / vehicles / repeat_vehicles / places）、`--no-shots`（不为旧记录补截图）、`--fps 3`（更快）/ `--fps 8`（漏掉的车更少）、`--device cpu`、`--hwaccel none`、`--limit 10`、`-v`（控制台显示调试信息）。
 其他参数写在 TOML 配置文件里，见 [`config.example.toml`](config.example.toml)。
 
 中途按 Ctrl-C 可以安全停止：已处理完的视频都已保存，再次运行会接着处理剩下的。
@@ -60,15 +60,10 @@ dashcam-plates report -c my.toml
 |---|---|
 | **`encounters.html`** | **网页报告**：重复遇到的车辆按"不同日子 + 不同地点"优先排序，每次相遇一张视频截图（自动挑车牌最清楚的一帧，框出车牌并在右上角放大），附时间、地图链接、视频文件和时间点；底部是可搜索的全部相遇列表 |
 | `shots/<视频名>/*.jpg` | 网页用的相遇截图 |
-| `encounters.csv` | 每次相遇一行：车牌、时间、经纬度、地点编号、车速、视频文件和秒数、置信度、OCR 读数变体、**疑似同一车牌**（OCR 易混字符）、截图路径、Google 地图链接 |
-| `vehicles.csv` | 每个车牌一行：相遇次数、不同天数、不同地点数、首次/最近一次遇到、完整历史 |
-| `repeat_vehicles.csv` | 只列出遇到 ≥ 2 次的车辆（重点看这个） |
-| `places.csv` | 地点聚类（默认半径 150 m）：坐标、相遇次数、车牌数 |
 | `crops/<视频名>/*.jpg` | 每次识别时最清楚的那张车牌截图，用来人工核对 |
 | `logs/run_*.log` | 完整的处理日志（包括被拒绝的轨迹，方便调参） |
 | `plates.db` | SQLite 原始数据（sightings、gps、videos 三张表） |
 
-CSV 带 UTF-8 BOM，Excel 可以直接打开。
 
 **名词说明：** *sighting* 指一段连续看到同一块车牌的过程；同一车牌 10 分钟内的多个 sighting 合并成一次 *encounter*（相遇），这样堵车时反复进出画面不会被重复计数。
 
@@ -84,7 +79,7 @@ CSV 带 UTF-8 BOM，Excel 可以直接打开。
 
 ## 已知限制 / 以后可以做
 
-- 低置信度车牌送本地或云端视觉大模型复核（目前没有实现，`encounters.csv` 里有截图可以人工复核）
+- 低置信度车牌送本地或云端视觉大模型复核（目前没有实现，可以看网页上的截图人工复核）
 - 离线反查地名（例如自建 Nominatim），目前只输出坐标、地点编号和地图链接
 - GPS 叠加区域的位置按 DashCam app 的格式默认设置，换别的记录仪需要修改 `overlay_*` 配置
 
